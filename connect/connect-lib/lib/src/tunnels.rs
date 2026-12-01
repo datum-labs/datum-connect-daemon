@@ -531,7 +531,7 @@ impl TunnelService {
         let connectors: Api<Connector> =
             Api::namespaced(pcp.client(), DEFAULT_PCP_NAMESPACE);
         let name = connector.name_any();
-        if let Some(details) = build_connection_details(&self.listen) {
+        if let Some(details) = build_connection_details(&self.listen, connector.uid().as_deref()) {
             let details_value = serde_json::to_value(details)
                 .std_context("Failed to serialize connection details")?;
             let patch = json!({ "status": { "connectionDetails": details_value } });
@@ -1627,7 +1627,9 @@ impl TunnelService {
         if let Some(connector) = self.find_connector(project_id).await? {
             let name = connector.name_any();
             debug!(%name, "reusing existing connector, patching connectionDetails");
-            if let Some(details) = build_connection_details(&self.listen) {
+            if let Some(details) =
+                build_connection_details(&self.listen, connector.uid().as_deref())
+            {
                 let details_value = serde_json::to_value(details)
                     .std_context("Failed to serialize connection details")?;
                 let patch = json!({ "status": { "connectionDetails": details_value } });
@@ -1664,7 +1666,9 @@ impl TunnelService {
         .await
         .std_context("Failed to create Connector")?;
 
-        if let Some(details) = build_connection_details(&self.listen) {
+        // The UID only exists once the API server has created the object, so
+        // the key binding is signed here, after create, not before.
+        if let Some(details) = build_connection_details(&self.listen, connector.uid().as_deref()) {
             let details_value = serde_json::to_value(details)
                 .std_context("Failed to serialize connection details")?;
             let patch = json!({ "status": { "connectionDetails": details_value } });
@@ -1777,7 +1781,13 @@ fn parse_target(target: &str) -> Result<ParsedTarget> {
     })
 }
 
-fn build_connection_details(listen: &ListenNode) -> Option<ConnectorConnectionDetails> {
+/// Builds the Connector's connectionDetails. When the Connector's UID is
+/// known, the details carry a key binding signed with this endpoint's secret
+/// key (datum-cloud/app#268), which the control plane needs to route to it.
+fn build_connection_details(
+    listen: &ListenNode,
+    connector_uid: Option<&str>,
+) -> Option<ConnectorConnectionDetails> {
     let endpoint = listen.endpoint();
     let endpoint_addr = endpoint.addr();
     let home_relay = endpoint_addr.relay_urls().next()?.to_string();
@@ -1789,14 +1799,19 @@ fn build_connection_details(listen: &ListenNode) -> Option<ConnectorConnectionDe
         })
         .collect();
 
-    Some(ConnectorConnectionDetails {
+    let details = ConnectorConnectionDetails {
         connection_type: ConnectorConnectionType::PublicKey,
         public_key: Some(ConnectorConnectionDetailsPublicKey {
             id: endpoint.id().to_string(),
             discovery_mode: Some(PublicKeyDiscoveryMode::Dns),
             home_relay,
             addresses,
+            binding: None,
         }),
+    };
+    Some(match connector_uid {
+        Some(uid) => details.bind(endpoint.secret_key(), uid),
+        None => details,
     })
 }
 
