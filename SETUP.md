@@ -52,7 +52,7 @@ If `cargo build` fails with a linker error on Windows, the MSVC Build Tools the 
 
 The browser dashboard is a React app built on [`@datum-cloud/datum-ui`](https://github.com/datum-cloud/datum-ui), in `connect/connect-lib/daemon/dashboard/`. Vite builds it into a single self-contained `dist/index.html` (JS, CSS and fonts inlined), which the daemon embeds with `include_str!`. That file is committed, so the `cargo build` above needs no JavaScript tooling.
 
-To change the dashboard you need [Node.js](https://nodejs.org) 24 or later and npm:
+To change the dashboard you need npm and [Node.js](https://nodejs.org) 22.22.2 or later on the 22 line, 24.15.0 or later on the 24 line, or 26 and later. Node 23 and 25 are not supported, and `npm ci` refuses to install on them:
 
 ```bash
 cd connect
