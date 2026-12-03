@@ -18,7 +18,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 4096,
   },
   server: {
-    // `bun run dev` against a daemon already running on the default port.
+    // `npm run dev` against a daemon already running on the default port.
     proxy: { '/v1': 'http://127.0.0.1:47780' },
   },
 });

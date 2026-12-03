@@ -72,23 +72,23 @@ tasks:
   build:dashboard:
     desc: "Build the daemon dashboard (React + datum-ui) into dist/index.html"
     cmds:
-      - bun install --frozen-lockfile
-      - bun run build
+      - npm ci
+      - npm run build
     dir: '{{.DASHBOARD_DIR}}'
 
   dev:dashboard:
     desc: "Run the dashboard dev server, proxying /v1 to a daemon on :47780"
     cmds:
-      - bun install --frozen-lockfile
-      - bun run dev
+      - npm ci
+      - npm run dev
     dir: '{{.DASHBOARD_DIR}}'
 
   check:dashboard:
     desc: "Typecheck the dashboard and verify the committed dist/ is up to date"
     cmds:
-      - bun install --frozen-lockfile
-      - bun run typecheck
-      - bun run build
+      - npm ci
+      - npm run typecheck
+      - npm run build
       - git diff --exit-code -- dist/
     dir: '{{.DASHBOARD_DIR}}'
 

@@ -528,7 +528,7 @@ static OS_INFO: std::sync::LazyLock<OsDetails> = std::sync::LazyLock::new(|| {
 
 /// The dashboard is a React + datum-ui app under `daemon/dashboard/`, built
 /// by Vite into one self-contained file (JS, CSS and fonts inlined). The
-/// built file is committed so building this crate never needs Node/Bun —
+/// built file is committed so building this crate never needs Node —
 /// rebuild it with `task build:dashboard` after changing the dashboard.
 async fn dashboard_page() -> axum::response::Html<&'static str> {
     axum::response::Html(include_str!("../dashboard/dist/index.html"))

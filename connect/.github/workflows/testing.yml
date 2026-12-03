@@ -36,13 +36,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: connect-lib/daemon/dashboard/package-lock.json
       - name: Install
-        run: bun install --frozen-lockfile
+        run: npm ci
       - name: Typecheck
-        run: bun run typecheck
+        run: npm run typecheck
       - name: Build
-        run: bun run build
+        run: npm run build
       - name: Committed dist/ is up to date
         run: git diff --exit-code -- dist/ || (echo "::error::dashboard/dist is stale — run 'task build:dashboard' and commit the result" && exit 1)
