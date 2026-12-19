@@ -33,6 +33,23 @@ impl PathTracker {
             .filter(|conn| conn.close_reason().is_none())
             .find_map(|conn| selected_path_of(&conn))
     }
+
+    fn reclaim(&self, remote_id: EndpointId) {
+        if let Ok(mut map) = self.connections.lock()
+            && let Some(handles) = map.get_mut(&remote_id)
+        {
+            handles.retain(is_live);
+            if handles.is_empty() {
+                map.remove(&remote_id);
+            }
+        }
+    }
+}
+
+fn is_live(handle: &WeakConnectionHandle) -> bool {
+    handle
+        .upgrade()
+        .is_some_and(|conn| conn.close_reason().is_none())
 }
 
 fn selected_path_of(conn: &Connection) -> Option<PeerPath> {
@@ -51,11 +68,17 @@ fn selected_path_of(conn: &Connection) -> Option<PeerPath> {
 
 impl EndpointHooks for PathTracker {
     async fn after_handshake<'a>(&'a self, conn: &'a Connection) -> AfterHandshakeOutcome {
+        let remote_id = conn.remote_id();
+        let handle = conn.weak_handle();
+        let closed = handle.closed();
         if let Ok(mut map) = self.connections.lock() {
-            let handles = map.entry(conn.remote_id()).or_default();
-            handles.retain(|h| h.upgrade().is_some_and(|c| c.close_reason().is_none()));
-            handles.push(conn.weak_handle());
+            map.entry(remote_id).or_default().push(handle);
         }
+        let tracker = self.clone();
+        tokio::spawn(async move {
+            closed.await;
+            tracker.reclaim(remote_id);
+        });
         AfterHandshakeOutcome::accept()
     }
 }
@@ -111,5 +134,64 @@ mod tests {
         accept.await.unwrap();
         client.close().await;
         assert_eq!(tracker.selected_path(server.id()), None);
+    }
+
+    #[tokio::test]
+    async fn forgets_a_peer_once_its_last_connection_closes() {
+        let tracker = PathTracker::default();
+        let client = loopback_endpoint(Some(tracker.clone())).await;
+        let server = loopback_endpoint(None).await;
+        let accept = tokio::spawn({
+            let server = server.clone();
+            async move {
+                let mut open = Vec::new();
+                for _ in 0..2 {
+                    open.push(server.accept().await.unwrap().await.unwrap());
+                }
+                for conn in open {
+                    conn.closed().await;
+                }
+            }
+        });
+
+        let first = client.connect(server.addr(), ALPN).await.unwrap();
+        let second = client.connect(server.addr(), ALPN).await.unwrap();
+        assert_eq!(tracked_connections(&tracker, server.id()), Some(2));
+
+        first.close(0u32.into(), b"done");
+        wait_for_tracked(&tracker, server.id(), Some(1)).await;
+        assert!(tracker.selected_path(server.id()).is_some());
+
+        drop(second);
+        wait_for_tracked(&tracker, server.id(), None).await;
+        accept.await.unwrap();
+    }
+
+    async fn loopback_endpoint(tracker: Option<PathTracker>) -> Endpoint {
+        let mut builder = Endpoint::builder(presets::N0)
+            .relay_mode(RelayMode::Disabled)
+            .secret_key(SecretKey::generate())
+            .alpns(vec![ALPN.to_vec()])
+            .bind_addr("127.0.0.1:0")
+            .unwrap();
+        if let Some(tracker) = tracker {
+            builder = builder.hooks(tracker);
+        }
+        builder.bind().await.unwrap()
+    }
+
+    fn tracked_connections(tracker: &PathTracker, remote_id: EndpointId) -> Option<usize> {
+        let map = tracker.connections.lock().unwrap();
+        map.get(&remote_id).map(Vec::len)
+    }
+
+    async fn wait_for_tracked(tracker: &PathTracker, remote_id: EndpointId, want: Option<usize>) {
+        for _ in 0..100 {
+            if tracked_connections(tracker, remote_id) == want {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(tracked_connections(tracker, remote_id), want);
     }
 }
