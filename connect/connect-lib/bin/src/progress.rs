@@ -36,7 +36,7 @@ use std::time::Duration;
 use connect_lib::{
     normalize_endpoint, ProgressStep, ProgressStepKind, StepStatus, TunnelProgress, TunnelService,
 };
-use n0_error::Result;
+use n0_error::{Result, StdResultExt};
 use tokio::time::{sleep, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -343,28 +343,26 @@ fn system_nameservers() -> Vec<std::net::IpAddr> {
     ips
 }
 
+fn udp_name_server(ip: std::net::IpAddr) -> hickory_resolver::config::NameServerConfig {
+    use hickory_resolver::config::{ConnectionConfig, NameServerConfig};
+    NameServerConfig::new(ip, false, vec![ConnectionConfig::udp()])
+}
+
 /// Create a ResolverConfig using system DNS servers from /etc/resolv.conf,
 /// falling back to Google public DNS (UDP) as a last resort.
 fn system_resolver_config() -> hickory_resolver::config::ResolverConfig {
-    use hickory_resolver::config::{NameServerConfig, ResolverConfig};
-    use hickory_resolver::proto::xfer::Protocol;
+    use hickory_resolver::config::ResolverConfig;
     let sys_ips = system_nameservers();
-    let mut config = ResolverConfig::new();
+    let mut config = ResolverConfig::default();
     for ip in sys_ips {
-        config.add_name_server(NameServerConfig::new(
-            std::net::SocketAddr::new(ip, 53),
-            Protocol::Udp,
-        ));
+        config.add_name_server(udp_name_server(ip));
     }
     if config.name_servers().is_empty() {
         for ip in &[
             std::net::IpAddr::V4(std::net::Ipv4Addr::new(8, 8, 8, 8)),
             std::net::IpAddr::V4(std::net::Ipv4Addr::new(8, 8, 4, 4)),
         ] {
-            config.add_name_server(NameServerConfig::new(
-                std::net::SocketAddr::new(*ip, 53),
-                Protocol::Udp,
-            ));
+            config.add_name_server(udp_name_server(*ip));
         }
     }
     config
@@ -373,14 +371,10 @@ fn system_resolver_config() -> hickory_resolver::config::ResolverConfig {
 /// Create a ResolverConfig pointing at the given authoritative NS IPs
 /// on port 53 UDP.
 fn auth_ns_config(ns_ips: &[std::net::IpAddr]) -> hickory_resolver::config::ResolverConfig {
-    use hickory_resolver::config::{NameServerConfig, ResolverConfig};
-    use hickory_resolver::proto::xfer::Protocol;
-    let mut config = ResolverConfig::new();
+    use hickory_resolver::config::ResolverConfig;
+    let mut config = ResolverConfig::default();
     for ip in ns_ips {
-        config.add_name_server(NameServerConfig::new(
-            std::net::SocketAddr::new(*ip, 53),
-            Protocol::Udp,
-        ));
+        config.add_name_server(udp_name_server(*ip));
     }
     config
 }
@@ -397,8 +391,8 @@ async fn resolve_ns_ips(
         Err(_) => return Vec::new(),
     };
     let mut ns_names: Vec<String> = Vec::new();
-    for record in ns_lookup.as_lookup().records() {
-        if let RData::NS(name) = record.data() {
+    for record in ns_lookup.answers() {
+        if let RData::NS(name) = &record.data {
             ns_names.push(name.to_string().trim_end_matches('.').to_string());
         }
     }
@@ -445,9 +439,10 @@ pub async fn resolve_hostname_dns(
 
     let sys_resolver = hickory_resolver::Resolver::builder_with_config(
         system_resolver_config(),
-        hickory_resolver::name_server::TokioConnectionProvider::default(),
+        hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
     )
-    .build();
+    .build()
+    .std_context("failed to build DNS resolver")?;
 
     let (ns_ips, ns_domain) = discover_ns_authority(&sys_resolver, hostname).await;
     if ns_ips.is_empty() {
@@ -478,21 +473,22 @@ pub async fn resolve_hostname_dns(
     loop {
         let auth_resolver = hickory_resolver::Resolver::builder_with_config(
             auth_config.clone(),
-            hickory_resolver::name_server::TokioConnectionProvider::default(),
+            hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
         )
-        .build();
+        .build()
+        .std_context("failed to build DNS resolver")?;
         let mut ips: Vec<std::net::IpAddr> = Vec::new();
         if let Ok(lookup) = auth_resolver.ipv4_lookup(hostname).await {
-            for record in lookup.as_lookup().records() {
-                if let hickory_resolver::proto::rr::RData::A(addr) = record.data() {
+            for record in lookup.answers() {
+                if let hickory_resolver::proto::rr::RData::A(addr) = &record.data {
                     ips.push(std::net::IpAddr::V4(std::net::Ipv4Addr::from(*addr)));
                 }
             }
         }
         if ips.is_empty() {
             if let Ok(lookup) = auth_resolver.ipv6_lookup(hostname).await {
-                for record in lookup.as_lookup().records() {
-                    if let hickory_resolver::proto::rr::RData::AAAA(addr) = record.data() {
+                for record in lookup.answers() {
+                    if let hickory_resolver::proto::rr::RData::AAAA(addr) = &record.data {
                         ips.push(std::net::IpAddr::V6(std::net::Ipv6Addr::from(*addr)));
                     }
                 }
@@ -575,11 +571,14 @@ async fn probe_url_with_dns_fallback(
     let port = parsed.port_or_known_default().unwrap_or(443);
     let scheme = parsed.scheme().to_string();
 
-    let sys_resolver = hickory_resolver::Resolver::builder_with_config(
+    let Ok(sys_resolver) = hickory_resolver::Resolver::builder_with_config(
         system_resolver_config(),
-        hickory_resolver::name_server::TokioConnectionProvider::default(),
+        hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
     )
-    .build();
+    .build()
+    else {
+        return client.get(url).send().await.map(|r| r.status().as_u16());
+    };
 
     let (ns_ips, _ns_domain) = discover_ns_authority(&sys_resolver, host).await;
     if ns_ips.is_empty() {
@@ -592,18 +591,21 @@ async fn probe_url_with_dns_fallback(
         return client.get(url).send().await.map(|r| r.status().as_u16());
     }
 
-    let auth_resolver = hickory_resolver::Resolver::builder_with_config(
+    let Ok(auth_resolver) = hickory_resolver::Resolver::builder_with_config(
         auth_ns_config(&ns_ips),
-        hickory_resolver::name_server::TokioConnectionProvider::default(),
+        hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
     )
-    .build();
+    .build()
+    else {
+        return client.get(url).send().await.map(|r| r.status().as_u16());
+    };
 
     let mut ips: Vec<std::net::IpAddr> = Vec::new();
     let a_result = auth_resolver.ipv4_lookup(host).await;
     match &a_result {
         Ok(lookup) => {
-            for record in lookup.as_lookup().records() {
-                if let hickory_resolver::proto::rr::RData::A(addr) = record.data() {
+            for record in lookup.answers() {
+                if let hickory_resolver::proto::rr::RData::A(addr) = &record.data {
                     ips.push(std::net::IpAddr::V4(std::net::Ipv4Addr::from(*addr)));
                 }
             }
@@ -617,8 +619,8 @@ async fn probe_url_with_dns_fallback(
         let aaaa_result = auth_resolver.ipv6_lookup(host).await;
         match &aaaa_result {
             Ok(lookup) => {
-                for record in lookup.as_lookup().records() {
-                    if let hickory_resolver::proto::rr::RData::AAAA(addr) = record.data() {
+                for record in lookup.answers() {
+                    if let hickory_resolver::proto::rr::RData::AAAA(addr) = &record.data {
                         ips.push(std::net::IpAddr::V6(std::net::Ipv6Addr::from(*addr)));
                     }
                 }
