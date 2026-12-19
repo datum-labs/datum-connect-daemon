@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   ci:
-    uses: datum-cloud/actions/.github/workflows/ci-basic.yaml@v1.28.0
+    uses: datum-cloud/actions/.github/workflows/ci-basic.yaml@v1.35.0
     with:
       path: connect/connect-plugin
       skip: test
@@ -19,3 +19,24 @@ jobs:
         cd ../connect-lib
         cargo build --locked
         cargo test --locked
+
+  dashboard:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.22.2", "24.15.0", "26"]
+    defaults:
+      run:
+        working-directory: connect/connect-lib/daemon/dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: connect/connect-lib/daemon/dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: git diff --exit-code -- dist/

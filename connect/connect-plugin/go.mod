@@ -1,8 +1,8 @@
 module go.datum.net/datumctl-plugins/connect
 
-go 1.26.0
+go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/kardianos/service v1.3.0

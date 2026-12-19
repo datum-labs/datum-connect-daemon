@@ -1,7 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use chrono::Utc;
@@ -19,7 +19,8 @@ use tracing::{debug, info, warn};
 use crate::ListenNode;
 use crate::datum_apis::connector::{
     Connector, ConnectorConnectionDetails, ConnectorConnectionDetailsPublicKey,
-    ConnectorConnectionType, PublicKeyConnectorAddress, PublicKeyDiscoveryMode,
+    ConnectorConnectionType, ConnectorKeyBinding, PublicKeyConnectorAddress,
+    PublicKeyDiscoveryMode,
 };
 use crate::datum_apis::lease::Lease;
 use crate::datum_cloud::DatumCloudClient;
@@ -40,6 +41,11 @@ use crate::DEFAULT_PCP_NAMESPACE;
 const DEFAULT_LEASE_DURATION_SECS: i32 = 30;
 const BACKOFF_INITIAL: Duration = Duration::from_secs(2);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// How often to read the Connector back to check the control plane kept our
+/// key binding. A control plane older than network-services-operator v0.44.0
+/// drops the field; we then back off up to once an hour instead of looping.
+const READBACK_INTERVAL: Duration = Duration::from_secs(300);
+const READBACK_MAX: Duration = Duration::from_secs(3600);
 
 #[derive(derive_more::Debug, Clone)]
 pub struct HeartbeatAgent {
@@ -269,10 +275,103 @@ impl HeartbeatAgent {
 
 struct ConnectorCache {
     name: String,
+    uid: Option<String>,
     lease_name: Option<String>,
     lease_duration_seconds: Option<i32>,
     last_details: Option<serde_json::Value>,
     last_home_relay: Option<String>,
+    sent_binding: Option<ConnectorKeyBinding>,
+    readback_interval: Duration,
+    next_readback: Instant,
+    warned_missing_uid: bool,
+}
+
+impl ConnectorCache {
+    fn new(connector: &Connector) -> Self {
+        Self {
+            name: connector.name_any(),
+            uid: connector.uid(),
+            lease_name: connector
+                .status
+                .as_ref()
+                .and_then(|status| status.lease_ref.as_ref())
+                .map(|lease| lease.name.clone()),
+            lease_duration_seconds: None,
+            last_details: None,
+            last_home_relay: observed_public_key(connector)
+                .map(|details| details.home_relay.clone()),
+            sent_binding: None,
+            readback_interval: READBACK_INTERVAL,
+            next_readback: Instant::now() + READBACK_INTERVAL,
+            warned_missing_uid: false,
+        }
+    }
+
+    fn apply_readback(&mut self, connector: &Connector) -> Readback {
+        let observed_uid = connector.uid();
+        let action = readback_action(
+            self.uid.as_deref(),
+            observed_uid.as_deref(),
+            self.sent_binding.as_ref(),
+            observed_public_key(connector).and_then(|details| details.binding.as_ref()),
+        );
+        match action {
+            Readback::Unchanged => {}
+            Readback::Resign => {
+                self.uid = observed_uid;
+                self.last_details = None;
+                self.sent_binding = None;
+                self.warned_missing_uid = false;
+            }
+            Readback::Repatch => {
+                self.last_details = None;
+            }
+        }
+        self.readback_interval = next_readback_interval(action, self.readback_interval);
+        self.next_readback = Instant::now() + self.readback_interval;
+        action
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Readback {
+    Unchanged,
+    Resign,
+    Repatch,
+}
+
+fn readback_action(
+    cached_uid: Option<&str>,
+    observed_uid: Option<&str>,
+    sent_binding: Option<&ConnectorKeyBinding>,
+    observed_binding: Option<&ConnectorKeyBinding>,
+) -> Readback {
+    if cached_uid != observed_uid {
+        return Readback::Resign;
+    }
+    match sent_binding {
+        Some(sent) if observed_binding != Some(sent) => Readback::Repatch,
+        _ => Readback::Unchanged,
+    }
+}
+
+fn next_readback_interval(action: Readback, current: Duration) -> Duration {
+    match action {
+        Readback::Repatch => (current * 2).clamp(READBACK_INTERVAL, READBACK_MAX),
+        Readback::Unchanged | Readback::Resign => READBACK_INTERVAL,
+    }
+}
+
+fn details_need_patch(last_sent: Option<&serde_json::Value>, details: &serde_json::Value) -> bool {
+    last_sent != Some(details)
+}
+
+fn observed_public_key(connector: &Connector) -> Option<&ConnectorConnectionDetailsPublicKey> {
+    connector
+        .status
+        .as_ref()
+        .and_then(|status| status.connection_details.as_ref())
+        .and_then(|details| details.public_key.as_ref())
 }
 
 /// Returns true if `err` is a kube API error with HTTP status 401.
@@ -358,31 +457,14 @@ async fn run_project(
         if cache.is_none() {
             match find_connector(&connectors, provider.endpoint_id()).await {
                 Ok(Some(connector)) => {
-                    let connector_name = connector.name_any();
-                    let lease_name = connector
-                        .status
-                        .as_ref()
-                        .and_then(|status| status.lease_ref.as_ref())
-                        .map(|lease| lease.name.clone());
-                    let last_home_relay = connector
-                        .status
-                        .as_ref()
-                        .and_then(|status| status.connection_details.as_ref())
-                        .and_then(|details| details.public_key.as_ref())
-                        .map(|details| details.home_relay.clone());
+                    let new_cache = ConnectorCache::new(&connector);
                     info!(
                         %project_id,
-                        connector = %connector_name,
-                        lease = lease_name.as_deref().unwrap_or("<pending>"),
+                        connector = %new_cache.name,
+                        lease = new_cache.lease_name.as_deref().unwrap_or("<pending>"),
                         "heartbeat: registered connector, starting lease renewals"
                     );
-                    cache = Some(ConnectorCache {
-                        name: connector_name,
-                        lease_name,
-                        lease_duration_seconds: None,
-                        last_details: None,
-                        last_home_relay,
-                    });
+                    cache = Some(new_cache);
                     backoff.reset();
                 }
                 Ok(None) => {
@@ -418,12 +500,9 @@ async fn run_project(
                         cache = Some(cached);
                         continue;
                     }
-                    cached.last_home_relay = connector
-                        .status
-                        .as_ref()
-                        .and_then(|status| status.connection_details.as_ref())
-                        .and_then(|details| details.public_key.as_ref())
-                        .map(|details| details.home_relay.clone());
+                    cached.apply_readback(&connector);
+                    cached.last_home_relay =
+                        observed_public_key(&connector).map(|details| details.home_relay.clone());
                 }
                 Err(err) => {
                     warn!(
@@ -441,7 +520,51 @@ async fn run_project(
             }
         }
 
-        let details = match provider.connection_details(cached.last_home_relay.as_deref()) {
+        if Instant::now() >= cached.next_readback {
+            match connectors.get(&cached.name).await {
+                Ok(connector) => {
+                    if cached.apply_readback(&connector) == Readback::Repatch {
+                        debug!(
+                            %project_id,
+                            connector = %cached.name,
+                            retry_in = ?cached.readback_interval,
+                            "heartbeat: connector key binding not in status; re-patching"
+                        );
+                    }
+                }
+                Err(err) if is_not_found(&err) => {
+                    // Connector deleted: drop the cache so the next pass
+                    // re-resolves it from scratch.
+                    debug!(%project_id, connector = %cached.name, "heartbeat: connector gone");
+                    sleep_with_cancel(backoff.next(), &cancel).await;
+                    continue;
+                }
+                Err(err) => {
+                    warn!(
+                        %project_id,
+                        connector = %cached.name,
+                        "heartbeat: failed to read back connector: {err:#}"
+                    );
+                    if is_unauthorized(&err) {
+                        force_refresh_auth(&project_id, &datum).await;
+                    }
+                    cached.next_readback = Instant::now() + cached.readback_interval;
+                }
+            }
+        }
+
+        if cached.uid.is_none() && !cached.warned_missing_uid {
+            warn!(
+                %project_id,
+                connector = %cached.name,
+                "heartbeat: connector has no uid; publishing details without a key binding"
+            );
+            cached.warned_missing_uid = true;
+        }
+
+        let details = match provider
+            .connection_details(cached.uid.as_deref(), cached.last_home_relay.as_deref())
+        {
             Some(details) => details,
             None => {
                 warn!(%project_id, connector = %cached.name, "heartbeat: missing home relay");
@@ -465,7 +588,7 @@ async fn run_project(
             }
         };
 
-        if cached.last_details.as_ref() != Some(&details_value) {
+        if details_need_patch(cached.last_details.as_ref(), &details_value) {
             let patch = json!({ "status": { "connectionDetails": details_value } });
             match connectors
                 .patch_status(&cached.name, &PatchParams::default(), &Patch::Merge(&patch))
@@ -473,6 +596,10 @@ async fn run_project(
             {
                 Ok(_) => {
                     cached.last_details = Some(patch["status"]["connectionDetails"].clone());
+                    cached.sent_binding = details
+                        .public_key
+                        .as_ref()
+                        .and_then(|details| details.binding.clone());
                 }
                 Err(err) => {
                     warn!(
@@ -598,6 +725,7 @@ trait HeartbeatDetailsProvider: Send + Sync {
     fn endpoint_id(&self) -> String;
     fn connection_details(
         &self,
+        connector_uid: Option<&str>,
         fallback_home_relay: Option<&str>,
     ) -> Option<ConnectorConnectionDetails>;
 }
@@ -619,6 +747,7 @@ impl HeartbeatDetailsProvider for ListenNodeDetailsProvider {
 
     fn connection_details(
         &self,
+        connector_uid: Option<&str>,
         fallback_home_relay: Option<&str>,
     ) -> Option<ConnectorConnectionDetails> {
         let endpoint = self.listen.endpoint();
@@ -636,14 +765,19 @@ impl HeartbeatDetailsProvider for ListenNodeDetailsProvider {
             })
             .collect();
 
-        Some(ConnectorConnectionDetails {
+        let details = ConnectorConnectionDetails {
             connection_type: ConnectorConnectionType::PublicKey,
             public_key: Some(ConnectorConnectionDetailsPublicKey {
                 id: endpoint.id().to_string(),
                 discovery_mode: Some(PublicKeyDiscoveryMode::Dns),
                 home_relay,
                 addresses,
+                binding: None,
             }),
+        };
+        Some(match connector_uid {
+            Some(uid) => details.bind(endpoint.secret_key(), uid),
+            None => details,
         })
     }
 }
@@ -703,6 +837,7 @@ mod tests {
 
         fn connection_details(
             &self,
+            _connector_uid: Option<&str>,
             _fallback_home_relay: Option<&str>,
         ) -> Option<ConnectorConnectionDetails> {
             None
@@ -795,6 +930,72 @@ mod tests {
             format!("{}", RefreshError::Permanent(n0_error::anyerr!("x")))
                 .contains("permanently")
         );
+    }
+
+    fn binding(signature: &str) -> ConnectorKeyBinding {
+        ConnectorKeyBinding {
+            signature: signature.to_string(),
+        }
+    }
+
+    #[test]
+    fn readback_repatches_when_binding_missing() {
+        let sent = binding("sig");
+        assert_eq!(
+            readback_action(Some("uid"), Some("uid"), Some(&sent), None),
+            Readback::Repatch
+        );
+        assert_eq!(
+            readback_action(
+                Some("uid"),
+                Some("uid"),
+                Some(&sent),
+                Some(&binding("other"))
+            ),
+            Readback::Repatch
+        );
+    }
+
+    #[test]
+    fn readback_resigns_on_uid_change() {
+        let sent = binding("sig");
+        assert_eq!(
+            readback_action(Some("old"), Some("new"), Some(&sent), Some(&sent)),
+            Readback::Resign
+        );
+        assert_eq!(
+            next_readback_interval(Readback::Resign, READBACK_MAX),
+            READBACK_INTERVAL
+        );
+    }
+
+    #[test]
+    fn readback_backs_off_while_binding_is_dropped() {
+        let sent = binding("sig");
+        let mut interval = READBACK_INTERVAL;
+        let mut previous = Duration::ZERO;
+        for _ in 0..20 {
+            let action = readback_action(Some("uid"), Some("uid"), Some(&sent), None);
+            assert_eq!(action, Readback::Repatch);
+            interval = next_readback_interval(action, interval);
+            assert!(interval >= previous && interval >= READBACK_INTERVAL);
+            assert!(interval <= READBACK_MAX);
+            previous = interval;
+        }
+        assert_eq!(interval, READBACK_MAX);
+    }
+
+    #[test]
+    fn readback_keeps_details_when_binding_matches() {
+        let sent = binding("sig");
+        assert_eq!(
+            readback_action(Some("uid"), Some("uid"), Some(&sent), Some(&sent)),
+            Readback::Unchanged
+        );
+        assert_eq!(readback_action(None, None, None, None), Readback::Unchanged);
+        let details = json!({ "publicKey": { "id": "ep", "binding": { "signature": "sig" } } });
+        assert!(!details_need_patch(Some(&details), &details));
+        assert!(details_need_patch(None, &details));
     }
 
     #[test]
