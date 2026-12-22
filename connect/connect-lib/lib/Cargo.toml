@@ -43,7 +43,7 @@ iroh-base = { version = "1.0" }
 iroh-relay = { version = "1.0" }
 iroh-tickets = "1.0"
 iroh-services = { version = "1.0" }
-iroh-proxy-utils = { git = "https://github.com/n0-computer/iroh-proxy-utils", rev = "e87788bb49d985ebdf6e9bb8ff17874db4740016" }
+iroh-proxy-utils = { git = "https://github.com/n0-computer/iroh-proxy-utils", rev = "5f3859fab141511b44ddf8e31efa6dd003947ccc" }
 
 # Home Assistant Core's websocket API, through the Supervisor (the add-on's
 # trusted-proxy step, `datum_cloud::ha_core`). Already in the tree through

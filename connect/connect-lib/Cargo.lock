@@ -2130,7 +2130,7 @@ dependencies = [
 [[package]]
 name = "iroh-proxy-utils"
 version = "0.3.0"
-source = "git+https://github.com/n0-computer/iroh-proxy-utils?rev=e87788bb49d985ebdf6e9bb8ff17874db4740016#e87788bb49d985ebdf6e9bb8ff17874db4740016"
+source = "git+https://github.com/n0-computer/iroh-proxy-utils?rev=5f3859fab141511b44ddf8e31efa6dd003947ccc#5f3859fab141511b44ddf8e31efa6dd003947ccc"
 dependencies = [
  "bytes",
  "derive_more",
