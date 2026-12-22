@@ -1,0 +1,4 @@
+# Same base as the Datum Connect add-on, so the Green likely has it cached.
+# ha-link is a static Go binary (CGO off), so any base works.
+build_from:
+  aarch64: ghcr.io/home-assistant/aarch64-base-debian:bookworm

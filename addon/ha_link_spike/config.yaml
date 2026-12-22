@@ -1,0 +1,33 @@
+# SPIKE add-on: puts this Home Assistant on a Datum gVPC network with ha-link
+# (connect-go userspace stack: no TUN, no NET_ADMIN, no privileges).
+# Lives only on the ha-link-spike branch. Separate slug, so it runs beside the
+# Datum Connect add-on. Install by adding this repository in the add-on store:
+#   https://github.com/datum-labs/datum-connect-daemon#ha-link-spike
+name: Datum ha-link (spike)
+version: "0.0.1"
+slug: ha_link_spike
+description: >-
+  Spike: join this Home Assistant to a Datum gVPC network so your own devices
+  on that network can reach it privately.
+url: https://github.com/datum-labs/datum-connect-daemon/tree/ha-link-spike/ha-link
+arch:
+  - aarch64
+# Prebuilt by .github/workflows/addon-ha-link-spike.yml, tagged with `version`.
+# Bump `version` to ship a change; existing tags are never overwritten.
+image: "ghcr.io/datum-labs/{arch}-addon-ha-link-spike"
+init: false
+# 127.0.0.1 in the container is the host's loopback, so ha-link reaches HA directly.
+host_network: true
+startup: services
+boot: manual
+options:
+  link_config: ""
+  forward: "127.0.0.1:80"
+  port: 80
+schema:
+  # The JSON that `ha-link enroll -pubkey ...` prints. Empty until enrolled.
+  link_config: "str?"
+  # Where Home Assistant listens on this box.
+  forward: str
+  # The port other devices use on this box's network address.
+  port: port
