@@ -54,13 +54,13 @@ tokio-websockets = { version = "0.12", default-features = false, features = ["cl
 postcard = "1"
 
 # RS256 for the service account's JWT-bearer assertion. Already compiled in
-# through iroh's QUIC stack and the daemon's rustls provider.
+# through iroh's QUIC stack.
 ring = "0.17"
 
 [dev-dependencies]
 # kube's client needs a crypto provider even for the plain-HTTP fake API
-# server in test_util. Already in the tree, with ring, through the daemon.
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# server in test_util. Already in the tree, with aws-lc-rs, through the daemon.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
 # A fake Home Assistant websocket for the ha_core tests.
 tokio-websockets = { version = "0.12", default-features = false, features = ["client", "server", "ring", "getrandom"] }
 uuid = { version = "1", features = ["v4"] }
