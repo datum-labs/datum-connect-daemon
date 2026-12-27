@@ -1966,9 +1966,9 @@ async fn main() {
 }
 
 async fn run() -> n0_error::Result<()> {
-    let _ = rustls::crypto::ring::default_provider()
+    let _ = rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
-        .map_err(|_| n0_error::anyerr!("failed to install ring crypto provider for rustls"))?;
+        .map_err(|_| n0_error::anyerr!("failed to install aws-lc-rs crypto provider for rustls"))?;
 
     let args = Args::parse();
 

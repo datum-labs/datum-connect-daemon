@@ -13,7 +13,7 @@
 //! instead produces an unrecoverable retry loop (issue #12).
 //!
 //! Signing uses `ring`, already in the dependency tree through iroh's QUIC
-//! stack and the daemon's rustls provider, so no new crate is compiled.
+//! stack, so no new crate is compiled.
 
 use std::path::Path;
 use std::time::Duration;
