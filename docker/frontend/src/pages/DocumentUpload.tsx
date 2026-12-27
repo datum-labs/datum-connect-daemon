@@ -104,7 +104,7 @@ export const DocumentUpload: React.FC = () => {
               type="file"
               onChange={handleFileChange}
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-              className="field-input file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-midnight-fjord file:text-glacier-mist-700 hover:file:bg-midnight-fjord/90 cursor-pointer"
+              className="field-input file:mr-3 file:py-1 file:px-3 file:rounded-sm file:border-0 file:text-xs file:font-medium file:bg-midnight-fjord file:text-glacier-mist-700 file:hover:bg-midnight-fjord/90 cursor-pointer"
             />
             <p className="text-xs text-dark-utility-4 mt-1.5">
               PDF, JPG, PNG, DOC, DOCX — max 10 MB

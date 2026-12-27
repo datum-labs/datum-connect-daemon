@@ -203,7 +203,7 @@ export const PropertyDetail: React.FC = () => {
                 <textarea
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
-                  className="field-input resize-none"
+                  className="field-input resize-none mt-3"
                   rows={3}
                   placeholder="Any special requests or questions…"
                 />
