@@ -3,7 +3,7 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-# REACT_APP_API_URL must be baked in at build time by react-scripts
+# REACT_APP_API_URL must be baked in at build time by Vite
 ARG REACT_APP_API_URL=http://localhost:5000
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
 

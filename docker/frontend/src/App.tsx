@@ -61,7 +61,7 @@ function App() {
           </div>
           <ToastContainer
             position="top-right"
-            toastClassName="!bg-white !text-midnight-fjord !border !border-glacier-mist-900 !shadow-datum-modal !rounded-datum-md !text-sm"
+            toastClassName="bg-white! text-midnight-fjord! border! border-glacier-mist-900! shadow-datum-modal! rounded-datum-md! text-sm!"
           />
         </Router>
       </AuthProvider>

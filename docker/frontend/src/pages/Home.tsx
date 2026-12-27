@@ -10,10 +10,10 @@ export const Home: React.FC = () => {
         <p className="text-aurora-moss text-xs font-semibold uppercase tracking-widest mb-4">
           Datacenter Property Viewing Platform
         </p>
-        <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold text-white tracking-tight leading-tight mb-6 max-w-2xl mx-auto">
+        <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold text-white tracking-tight leading-tight md:leading-10 lg:leading-none mb-6 max-w-2xl mx-auto">
           Book Datacenter property viewings with confidence
         </h1>
-        <p className="text-dark-utility-4 text-base md:text-lg leading-relaxed mb-10 max-w-xl mx-auto">
+        <p className="text-dark-utility-4 text-base md:text-lg leading-relaxed md:leading-7 mb-10 max-w-xl mx-auto">
           Secure viewings with verified financial capacity — protecting both buyers and sellers throughout the process.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">

@@ -1,43 +1,63 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
 /* ============================================================
    Datum Design Tokens — CSS Custom Properties
    Mirrors the datum-website variables.css for use in plain CSS
    ============================================================ */
-:root {
-  /* Colors */
-  --color-midnight-fjord:        #0c1d31;
-  --color-deep-navy:             #152538;
-  --color-aurora-moss:           #e6f59f;
-  --color-aurora-moss-pale:      #f3f8dd;
-  --color-canyon-clay:           #bf9595;
-  --color-canyon-clay-links:     #9c7979;
-  --color-canyon-clay-pale:      #f5e8e8;
-  --color-blush-quartz:          #ecd0d0;
-  --color-pine-forge:            #4d6356;
-  --color-glacier-mist-700:      #f6f6f5;
-  --color-glacier-mist-800:      #efefed;
-  --color-glacier-mist-900:      #e8e7e4;
-  --color-silver-mist:           #c3c6c9;
-  --color-dark-utility-5:        #e3e2df;
-  --color-alert-red:             #d25b5b;
-  --color-white:                 #ffffff;
+@theme {
+  --color-midnight-fjord: #0c1d31;
+  --color-midnight-fjord-muted: #14233d;
+  --color-deep-navy: #152538;
+  --color-aurora-moss: #e6f59f;
+  --color-aurora-moss-pale: #f3f8dd;
+  --color-aurora-moss-deep: #b3d56f;
+  --color-canyon-clay: #bf9595;
+  --color-canyon-clay-links: #9c7979;
+  --color-canyon-clay-pale: #f5e8e8;
+  --color-canyon-highlight: #f0d9d9;
+  --color-canyon-highlight-panel: #f9eeee;
+  --color-blush-quartz: #ecd0d0;
+  --color-pine-forge: #4d6356;
+  --color-pine-forge-links: #417958;
+  --color-potted-olive: #adbab0;
+  --color-sage-mist: #d6ddd7;
+  --color-aurora-mist: #e2ede7;
+  --color-morning-mist: #f5faf7;
+  --color-harbor-blue: #4e809d;
+  --color-steel-blue: #8ab2ca;
+  --color-connect-slate: #5c7693;
+  --color-iris: #7a6f8a;
+  --color-iris-pale: #e5e3f3;
+  --color-glacier-mist-700: #f6f6f5;
+  --color-glacier-mist-800: #efefed;
+  --color-glacier-mist-900: #e8e7e4;
+  --color-silver-mist: #c3c6c9;
+  --color-cultured: #f5f5f3;
+  --color-dark-utility-1: #223143;
+  --color-dark-utility-2: #384555;
+  --color-dark-utility-3: #67717c;
+  --color-dark-utility-4: #90969c;
+  --color-dark-utility-5: #e3e2df;
+  --color-alert-red: #d25b5b;
 
-  /* Typography */
   --font-alliance: 'Alliance No.1', ui-sans-serif, system-ui, sans-serif;
-  --font-canela:   'Canela Text', ui-serif, Georgia, serif;
+  --font-canela: 'Canela Text', ui-serif, Georgia, serif;
+  --font-sans:
+    'Alliance No.1', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
 
-  /* Radius */
-  --radius-sm: 3px;
-  --radius-md: 6px;
-  --radius-lg: 9px;
+  --radius-datum-sm: 3px;
+  --radius-datum-md: 6px;
+  --radius-datum-lg: 9px;
 
-  /* Shadows */
-  --shadow-sm:    1px 8px 8px 0 rgba(0, 0, 0, 0.02);
-  --shadow-modal: 0 4px 16px 0 rgba(0, 0, 0, 0.05), 1px 8px 8px 0 rgba(0, 0, 0, 0.02);
-  --shadow-card:  0 10px 60px -40px rgba(12, 29, 49, 0.6);
+  --shadow-datum-sm: 1px 8px 8px 0 rgba(0, 0, 0, 0.02);
+  --shadow-datum-modal:
+    0 4px 16px 0 rgba(0, 0, 0, 0.05), 1px 8px 8px 0 rgba(0, 0, 0, 0.02);
+  --shadow-datum-card: 0 10px 60px -40px rgba(12, 29, 49, 0.6);
+
+  --container-datum: 1316px;
+  --container-datum-nav: 1520px;
+  --container-datum-section: 1092px;
 }
 
 /* ============================================================
@@ -73,111 +93,108 @@
    Datum Component Classes
    Reusable patterns matching the datum design language
    ============================================================ */
-@layer components {
+/* --- Buttons --- */
+@utility btn-datum {
+  @apply inline-flex items-center justify-center gap-2 rounded-datum-md border font-semibold text-sm tracking-normal whitespace-nowrap transition-colors duration-150 px-5 py-2.5;
+}
 
-  /* --- Buttons --- */
-  .btn-datum {
-    @apply inline-flex items-center justify-center gap-2 rounded-datum-md border font-semibold text-sm tracking-normal whitespace-nowrap transition-colors duration-150 px-5 py-2.5;
-  }
+@utility btn-datum-primary {
+  @apply btn-datum bg-midnight-fjord text-glacier-mist-700 border-midnight-fjord hover:bg-midnight-fjord/90;
+}
 
-  .btn-datum-primary {
-    @apply btn-datum bg-midnight-fjord text-glacier-mist-700 border-midnight-fjord hover:bg-midnight-fjord/90;
-  }
+@utility btn-datum-secondary {
+  @apply btn-datum bg-white text-midnight-fjord border-silver-mist hover:bg-glacier-mist-800;
+}
 
-  .btn-datum-secondary {
-    @apply btn-datum bg-white text-midnight-fjord border-silver-mist hover:bg-glacier-mist-800;
-  }
+@utility btn-datum-accent {
+  @apply btn-datum bg-aurora-moss text-midnight-fjord border-transparent hover:bg-aurora-moss/80;
+}
 
-  .btn-datum-accent {
-    @apply btn-datum bg-aurora-moss text-midnight-fjord border-transparent hover:bg-aurora-moss/80;
-  }
+@utility btn-datum-outline {
+  @apply btn-datum bg-transparent text-midnight-fjord border-dark-utility-5 hover:bg-glacier-mist-800;
+}
 
-  .btn-datum-outline {
-    @apply btn-datum bg-transparent text-midnight-fjord border-dark-utility-5 hover:bg-glacier-mist-800;
-  }
+@utility btn-datum-danger {
+  @apply btn-datum bg-alert-red text-white border-transparent hover:bg-alert-red/80;
+}
 
-  .btn-datum-danger {
-    @apply btn-datum bg-alert-red text-white border-transparent hover:bg-alert-red/80;
-  }
+/* --- Cards --- */
+@utility card-datum {
+  @apply bg-white rounded-datum-lg border border-glacier-mist-900 shadow-datum-sm overflow-hidden;
+}
 
-  /* --- Cards --- */
-  .card-datum {
-    @apply bg-white rounded-datum-lg border border-glacier-mist-900 shadow-datum-sm overflow-hidden;
-  }
+/* --- Form Fields --- */
+@utility field-label {
+  @apply block text-sm font-semibold text-midnight-fjord mb-1.5;
+}
 
-  /* --- Form Fields --- */
-  .field-label {
-    @apply block text-sm font-semibold text-midnight-fjord mb-1.5;
-  }
+@utility field-input {
+  @apply w-full px-3.5 py-2.5 bg-white border border-silver-mist rounded-datum-md text-midnight-fjord text-sm
+         placeholder:text-dark-utility-4
+         focus:outline-hidden focus:ring-2 focus:ring-midnight-fjord/30 focus:border-midnight-fjord
+         transition-colors duration-150;
+}
 
-  .field-input {
-    @apply w-full px-3.5 py-2.5 bg-white border border-silver-mist rounded-datum-md text-midnight-fjord text-sm
-           placeholder:text-dark-utility-4
-           focus:outline-none focus:ring-2 focus:ring-midnight-fjord/30 focus:border-midnight-fjord
-           transition-colors duration-150;
-  }
+@utility field-select {
+  @apply field-input appearance-none cursor-pointer;
+}
 
-  .field-select {
-    @apply field-input appearance-none cursor-pointer;
-  }
+@utility field-error {
+  @apply text-alert-red text-xs mt-1;
+}
 
-  .field-error {
-    @apply text-alert-red text-xs mt-1;
-  }
+/* --- Status Badges --- */
+@utility badge {
+  @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+}
 
-  /* --- Status Badges --- */
-  .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
+@utility badge-green {
+  @apply badge bg-aurora-mist text-pine-forge;
+}
 
-  .badge-green {
-    @apply badge bg-aurora-mist text-pine-forge;
-  }
+@utility badge-yellow {
+  @apply badge bg-aurora-moss-pale text-midnight-fjord;
+}
 
-  .badge-yellow {
-    @apply badge bg-aurora-moss-pale text-midnight-fjord;
-  }
+@utility badge-red {
+  @apply badge bg-canyon-clay-pale text-canyon-clay-links;
+}
 
-  .badge-red {
-    @apply badge bg-canyon-clay-pale text-canyon-clay-links;
-  }
+/* --- Info / Alert Banners --- */
+@utility banner-info {
+  @apply bg-aurora-mist border border-sage-mist text-pine-forge rounded-datum-md p-4;
+}
 
-  /* --- Info / Alert Banners --- */
-  .banner-info {
-    @apply bg-aurora-mist border border-sage-mist text-pine-forge rounded-datum-md p-4;
-  }
+@utility banner-warn {
+  @apply bg-aurora-moss-pale border border-aurora-moss text-midnight-fjord rounded-datum-md p-4;
+}
 
-  .banner-warn {
-    @apply bg-aurora-moss-pale border border-aurora-moss text-midnight-fjord rounded-datum-md p-4;
-  }
+@utility banner-danger {
+  @apply bg-canyon-clay-pale border border-canyon-clay text-canyon-clay-links rounded-datum-md p-4;
+}
 
-  .banner-danger {
-    @apply bg-canyon-clay-pale border border-canyon-clay text-canyon-clay-links rounded-datum-md p-4;
-  }
+/* --- Section / Page Layout --- */
+@utility page-container {
+  @apply max-w-datum mx-auto px-4 sm:px-7;
+}
 
-  /* --- Section / Page Layout --- */
-  .page-container {
-    @apply max-w-datum mx-auto px-4 sm:px-7;
-  }
+@utility section-heading {
+  @apply text-2xl font-semibold text-midnight-fjord tracking-tight;
+}
 
-  .section-heading {
-    @apply text-2xl font-semibold text-midnight-fjord tracking-tight;
-  }
+@utility section-subheading {
+  @apply text-lg font-medium text-dark-utility-3;
+}
 
-  .section-subheading {
-    @apply text-lg font-medium text-dark-utility-3;
-  }
+/* --- Stat Tile (dashboard) --- */
+@utility stat-tile {
+  @apply bg-glacier-mist-800 rounded-datum-md p-4 border border-glacier-mist-900;
+}
 
-  /* --- Stat Tile (dashboard) --- */
-  .stat-tile {
-    @apply bg-glacier-mist-800 rounded-datum-md p-4 border border-glacier-mist-900;
-  }
+@utility stat-tile-label {
+  @apply text-xs font-semibold text-dark-utility-3 uppercase tracking-wide mb-1;
+}
 
-  .stat-tile-label {
-    @apply text-xs font-semibold text-dark-utility-3 uppercase tracking-wide mb-1;
-  }
-
-  .stat-tile-value {
-    @apply text-sm font-medium text-midnight-fjord;
-  }
+@utility stat-tile-value {
+  @apply text-sm font-medium text-midnight-fjord;
 }
