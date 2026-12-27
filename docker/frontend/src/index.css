@@ -64,6 +64,15 @@
    Base Styles
    ============================================================ */
 @layer base {
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
+
   body {
     margin: 0;
     font-family: var(--font-alliance);
