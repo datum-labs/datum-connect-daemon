@@ -151,7 +151,7 @@ dependencies = [
  "nom",
  "num-traits",
  "rusticata-macros",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "time",
 ]
 
@@ -568,7 +568,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
 dependencies = [
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -618,7 +618,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yml",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-util",
  "tokio-websockets 0.12.3",
@@ -1552,7 +1552,7 @@ dependencies = [
  "jni 0.22.5",
  "rand 0.10.5",
  "rustls",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tinyvec",
  "tokio",
  "tokio-rustls",
@@ -1574,7 +1574,7 @@ dependencies = [
  "prefix-trie",
  "rand 0.10.5",
  "ring",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tinyvec",
  "tracing",
  "url",
@@ -1602,7 +1602,7 @@ dependencies = [
  "rustls",
  "smallvec",
  "system-configuration",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-rustls",
  "tracing",
@@ -2226,7 +2226,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strum",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2352,7 +2352,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "windows-link 0.100.0",
 ]
 
@@ -2429,7 +2429,7 @@ dependencies = [
  "pest_derive",
  "regex",
  "serde_json",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -2484,7 +2484,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-util",
  "tower",
@@ -2507,7 +2507,7 @@ dependencies = [
  "serde",
  "serde-value",
  "serde_json",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -2836,7 +2836,7 @@ dependencies = [
  "log",
  "netlink-packet-core",
  "netlink-sys",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -2935,7 +2935,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-stream",
  "tracing",
@@ -2962,7 +2962,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tinyvec",
  "tracing",
  "web-time",
@@ -3712,7 +3712,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "web-time",
@@ -3734,7 +3734,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tinyvec",
  "tracing",
  "web-time",
@@ -4704,11 +4704,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.26"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eed097e7ea265c0cc610729d5a2542355ca5767d9611d32047dd348bb81eb622"
+checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
 dependencies = [
- "thiserror-impl 2.0.26",
+ "thiserror-impl 2.0.27",
 ]
 
 [[package]]
@@ -4724,13 +4724,14 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.26"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9123361536d497a5b4cf8fec9ff0206aeeb0279cf109811f238a64a956fa8e16"
+checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -5038,7 +5039,7 @@ checksum = "56e3fe0775abb70cbc66b077673efaa6dcaaf562728ff553d61e82537737a554"
 dependencies = [
  "crossbeam-channel",
  "symlink",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "time",
  "tracing-subscriber",
 ]
@@ -5893,7 +5894,7 @@ dependencies = [
  "futures",
  "log",
  "serde",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "windows",
  "windows-core",
 ]
@@ -5917,7 +5918,7 @@ dependencies = [
  "pharos",
  "rustc_version",
  "send_wrapper",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -5937,7 +5938,7 @@ dependencies = [
  "oid-registry",
  "ring",
  "rusticata-macros",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "time",
 ]
 
